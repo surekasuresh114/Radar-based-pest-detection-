@@ -1,0 +1,61 @@
+#define SERIAL_BAUD 115200
+String receivedCommand = "";
+unsigned long previousMillis = 0;
+const unsigned long heartbeatInterval = 2000;
+void setup() {
+ Serial.begin(SERIAL_BAUD);
+ delay(1000);
+Serial.println("ESP32_READY");
+ Serial.println("XM125 Controller Initialized");
+}
+void receivePythonCommand()
+ {
+while (Serial.available() > 0) 
+{
+ char incoming = Serial.read();
+ if (incoming == '\n' || incoming == '\r')
+ {
+  if (receivedCommand.length() > 0) 
+{
+ processCommand(receivedCommand);
+receivedCommand = "";
+      }
+  }
+else if (receivedCommand.length() < 100)
+ {
+ receivedCommand += incoming;
+ }
+  }
+}
+void processCommand(String command) {
+ Serial.print("ACK:");
+ Serial.println(command);
+if (command == "PC_CONNECTED") {
+Serial.println("Laptop communication established");
+ }
+  else if (command == "RADAR_SESSION_STARTED") {
+Serial.println("XM125 radar acquisition started");
+
+  }
+
+  else if (command == "RADAR_CAPTURE_COMPLETE") {
+ Serial.println("Radar data acquisition completed");
+  }
+else if (command == "INSECT_DETECTED") {
+Serial.println("Insect candidate reported by AI");
+ }
+  else {
+ Serial.println("Unknown command received");
+ }
+}
+void sendHeartbeat() {
+unsigned long currentMillis = millis();
+ if (currentMillis - previousMillis >= heartbeatInterval) {
+ previousMillis = currentMillis;
+Serial.println("ESP32_HEARTBEAT");
+  }
+}
+void loop() {
+ receivePythonCommand();
+sendHeartbeat();
+}
