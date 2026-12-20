@@ -1,0 +1,109 @@
+import csv
+import time
+from pathlib import Path
+import numpy as np
+from acconeer.exptool import a121
+COM_PORT = "COM5"       
+NUM_FRAMES = 500
+OUTPUT_FILE = "xm125_radar_data.csv"
+START_POINT = 80
+NUM_POINTS = 100
+STEP_LENGTH = 4
+SWEEPS_PER_FRAME = 16
+HWAAS = 8
+def main():
+  client = None
+ try:
+        print("Connecting to XE125...")
+          client = a121.Client.open(
+            serial_port=COM_PORT
+        )
+print("Radar connected!")
+print(client.server_info)
+ sensor_config = a121.SensorConfig(
+  start_point=START_POINT,
+   num_points=NUM_POINTS,
+   step_length=STEP_LENGTH,
+   sweeps_per_frame=SWEEPS_PER_FRAME,
+   hwaas=HWAAS
+     )
+  sensor_config.validate()
+    print("Initializing radar session...")
+     metadata = client.setup_session(sensor_config)
+      print("Session initialized!")
+      print(metadata)
+       client.start_session()
+       print("Radar acquisition started!")
+        with open(
+            OUTPUT_FILE,
+            "w",
+            newline="",
+            encoding="utf-8"
+        ) 
+as file:
+         writer = csv.writer(file)
+          writer.writerow([
+                "timestamp",
+                "frame",
+                "sweep",
+                "range_index",
+                "distance_m",
+                "I",
+                "Q",
+                "magnitude",
+                "phase"
+            ])
+for frame_id in range(NUM_FRAMES):
+      result = client.get_next()
+     radar_frame = np.asarray(result.frame)
+ if not np.iscomplexobj(radar_frame):
+                    raise RuntimeError(
+                        "Expected complex IQ radar data."
+                    )
+ radar_frame = np.atleast_2d(radar_frame)
+ timestamp = time.time()
+for sweep in range(radar_frame.shape[0]):
+ for index in range(radar_frame.shape[1]):
+sample = complex(
+                            radar_frame[sweep, index]
+                        )
+                      distance = (
+                            START_POINT +
+                            index * STEP_LENGTH
+                        ) * 0.0025
+ I = sample.real
+  Q = sample.imag
+   magnitude = abs(sample)
+   phase = np.angle(sample)
+  writer.writerow([
+                            timestamp,
+                            frame_id,
+                            sweep,
+                            index,
+                            distance,
+                            I,
+                            Q,
+                            magnitude,
+                            phase
+                        ])
+  if frame_id % 10 == 0:
+                    file.flush()
+                    print(
+                        f"Captured frame {frame_id}"
+                    )
+ client.stop_session()
+       print("Acquisition completed!")
+        print("Saved:", Path(OUTPUT_FILE).resolve()
+ except KeyboardInterrupt:
+        print("Acquisition stopped by user.")
+except Exception as error:
+        print("Radar error:", error)
+ finally:
+        if client is not None:
+            if client.session_is_started:
+                client.stop_session()
+ client.close()
+
+        print("Radar connection closed.")
+if __name__ == "__main__":
+    main()
